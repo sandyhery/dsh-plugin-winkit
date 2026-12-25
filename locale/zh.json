@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Winkit · Windows SSH 控制套件",
+    "description": "通过 SSH 控制 Windows 主机：跑 PowerShell、交互会话执行脚本、枚举窗口、部署纯 .ps1 套件。"
+  }
+}

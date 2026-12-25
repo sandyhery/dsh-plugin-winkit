@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Winkit · Windows SSH Control",
+    "description": "Control Windows hosts over SSH: run PowerShell, run scripts in the interactive desktop session, list windows, deploy a plain .ps1 kit."
+  }
+}

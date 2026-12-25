@@ -1,0 +1,46 @@
+{
+  "name": "dsh-plugin-winkit",
+  "version": "1.0.0",
+  "description": "Winkit — control a Windows host over SSH from DSH: run PowerShell scripts, run scripts in the interactive desktop session, list windows, and deploy a plain .ps1 kit.",
+  "type": "module",
+  "license": "MIT",
+  "author": "zhouluyong",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "ssh",
+    "windows",
+    "powershell",
+    "remote-control"
+  ],
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "kit/*.ps1",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandyhery/dsh-plugin-winkit.git"
+  },
+  "homepage": "https://github.com/sandyhery/dsh-plugin-winkit#readme",
+  "bugs": {
+    "url": "https://github.com/sandyhery/dsh-plugin-winkit/issues"
+  }
+}
