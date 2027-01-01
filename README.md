@@ -6,6 +6,14 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 
+## 截图
+
+![Winkit 的四个工具，以及经 SSH 在远端 Windows 上跑 PowerShell 的实际输出](assets/screenshot-1.png)
+
+![winkit_windows 在已登录的交互桌面会话里枚举顶层窗口](assets/screenshot-2.png)
+
+> 截图在 Windows 11 主机上实拍：上图为 session 0（ssh）里跑脚本的输出与四个工具说明，下图为 session 1 里 `winkit_windows` 的真实返回。
+
 ---
 
 ## 为什么需要它
@@ -13,7 +21,7 @@
 让 AI / agent 远程操作一台 Windows 机器时，有几处反复踩坑的地方，Winkit 把这一整套经验固化成了一个 DSH 插件：
 
 1. **ssh 进去是 session 0**：窗口枚举、启动 Steam、点击、截图这类 GUI 操作必须在**已登录的交互桌面会话（session 1）**里跑，直接 ssh 起进程会落在 session 0（看不见、还把 session 1 的进程挤掉）。
-2. **ssh 命令行里嵌 PowerShell 引号必炸**：`\"` `'` `$` 在 ssh → cmd → powershell 三层里互相吞。Winkit 用 `powershell -EncodedCommand`（base64 UTF-16LE）跑脚本，**脚本正文走 stdin 的 base64** —— 既没有引号问题，也不受 cmd.exe 8191 字符命令行上限的影响。
+2. **ssh 命令行里嵌 PowerShell 引号必炸**：`\"` `'` `$` 在 ssh → cmd → powershell 三层里互相吞。Winkit 用 `powershell -EncodedCommand`（base64 UTF-16LE）跑脚本，**脚本正文走 stdin 的 base64** —— 既没有引号问题，也不受 cmd.exe 8191 字符命令行上限的影响。stdin 用**长度前缀分帧**（`<字节数>\n<base64>`，远端按精确字节数读取），不依赖 ssh 通道的 EOF 时序。
 3. **中文输出乱码**：Windows PowerShell 输出默认 GBK/UTF-16。所有脚本统一 `[Console]::OutputEncoding = UTF-8`，交互会话输出用 `Out-File -Encoding UTF8` + `__DONE__` 哨兵回收。
 4. **验收别用截图**：图片又慢又费 token。用 HTTP API、日志文件、进程信息、窗口标题这些**文本**验证；`winkit_windows` 就是为此准备的。
 5. **一次性、可清理**：交互执行用一次性计划任务 `winkit_run_<tag>`（Interactive + Highest），跑完自动注销任务、删临时文件。
@@ -43,6 +51,12 @@ dsh-plugin-winkit
 dsh plugin add dsh-plugin-winkit
 # 或本地目录
 dsh plugin add /absolute/path/to/winkit
+```
+
+**方式 C：GitHub Release 预构建包**（不想走 npm 时用，市场也会优先展示它）
+
+```bash
+gh release download v1.1.0 --repo sandyhery/dsh-plugin-winkit --pattern '*.tgz'
 ```
 
 安装后 bundle patch 会插入 Host 行 `winkit`（`dsh-plugin-winkit`），四个工具自动对 Agent 可见。
@@ -88,7 +102,7 @@ ssh dianli "powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/cangku/
 ```
 本机 (DSH host / Node)
    │  spawn ssh host powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand <base64 UTF-16LE>
-   │  stdin: <脚本正文的 base64 UTF-8>
+   │  stdin: <字节数>\n<脚本正文的 base64 UTF-8>
    ▼
 Windows 主机
    ├─ session 0  → PLAIN_RUNNER：写 %TEMP%\wk_*.ps1 → & 执行 → 删
@@ -99,7 +113,7 @@ Windows 主机
         打印 UTF-8 输出 → Unregister-ScheduledTask → 删除临时文件
 ```
 
-- **`lib/ps.js`**：`sshRun(host, runnerScript, stdinText, { timeoutMs, signal })`、`PLAIN_RUNNER`、`interactiveRunner(tag, waitSec)`、`WINDOWS_PAYLOAD`、`encodePwsh`、`payloadB64`、`newTag`。超时/中止会 kill 本地 ssh 进程并如实返回 `timedOut` / `aborted`。
+- **`lib/ps.js`**：`sshRun(host, runnerScript, stdinText, { timeoutMs, signal })`、`PLAIN_RUNNER`、`interactiveRunner(tag, waitSec)`、`WINDOWS_PAYLOAD`、`encodePwsh`、`payloadB64`、`newTag`。超时/中止会 kill 本地 ssh 进程并如实返回 `timedOut` / `aborted`。stdin 采用长度前缀分帧，远端按精确字节数读取（见下方「1.1.0 修的是什么」）。
 - **`index.js`**：Host 插件（`inject = ['tools']`），在 `ctx.effect(() => ctx.tools.register(...))` 里注册 4 个工具；输出 schema 只用 dsh-tools 支持的 JSON Schema 子集，渲染成紧凑文本（`host=… exit=…` + 正文）。
 - **`kit/run.ps1` / `kit/win.ps1`**：同一套机制的纯 `.ps1` 独立版（UTF-8 BOM，UTF-8 输出），给人类 ssh 一行命令用。
 - **`cordis.patch.yml`**：`insert` 一行 `id: winkit / name: dsh-plugin-winkit`。
@@ -117,6 +131,8 @@ winkit/
 ├── locale/en.json       # 插件卡片英文标题/描述
 ├── locale/zh.json       # 插件卡片中文标题/描述
 ├── icon.svg             # 插件图标
+├── assets/              # 市场卡片图标（icon-180.png）与实拍截图
+├── screenshots.json     # 市场截图清单（相对路径）
 ├── README.md
 └── LICENSE              # MIT
 ```
@@ -151,7 +167,23 @@ npm pack --dry-run
 
 本轮验证记录：`plugin_manager install_bundle` → `application: applied, enabled: true`；`cordis_inspect_query Tool/listTools` 列出 4 个工具；对 dianli 实测 `winkit_run`（PS 版本 5.1）、`winkit_windows`（8 个窗口）、`winkit_kit`（`C:\Users\cangku\winkit\run.ps1` / `win.ps1`）、`winkit_interactive`（SessionId=1）。
 
+1.1.0 的复测（对 xiaobai，Windows 11 26300）：`winkit_kit` 的完整 payload 连跑 **20/20 通过**（每次约 1.0s，修复前为 100% 超时）；`winkit_windows` 交互通道连跑 **5/5 通过**（每次 6.7–8.3s，各返回 8–9 个窗口）。
+
+## 版本记录
+
+### 1.1.0
+
+- **修：stdin 分帧，不再依赖 ssh 通道的 EOF 时序。** 1.0.0 用 `[Console]::In.ReadToEnd()` 取 payload，也就是「读到 EOF 为止」。在中文 locale 的 Windows 主机上，ssh 通道的 EOF 与数据不一定同步到达，reader 会一直等下去 —— 表现为 `winkit_run` / `winkit_kit` 间歇性挂死到超时（`exit=255`，远端零输出），且同一段 payload 上一秒挂死、下一秒又正常。1.1.0 改为长度前缀分帧：客户端写 `<字节数>\n<base64>`，远端用 `[Console]::OpenStandardInput()` 按精确字节数读取，彻底不依赖 EOF。
+- **加：市场截图。** `assets/screenshot-1.png`、`assets/screenshot-2.png`（Windows 主机实拍）+ `screenshots.json`，插件市场卡片直接用这两张，不再从 README 里瞎抓 badge。
+- **加：GitHub Release 预构建包。** 每次 release 附带 `dsh-plugin-winkit-<版本>.tgz`，插件市场可直接下载安装，绕开「从源码装」的构建审批步骤。
+
+### 1.0.0
+
+- 首发：4 个工具（`winkit_run` / `winkit_interactive` / `winkit_windows` / `winkit_kit`）、纯 `.ps1` 套件、零 npm 依赖。
+
 ## 发布
+
+**npm（首选，装起来最省事）**
 
 ```bash
 cd winkit
@@ -159,7 +191,15 @@ npm login
 npm publish
 ```
 
-DSH 的插件市场 = Plugin Manager 从 npm（或 npmmirror）按包名 `inspect → pnpm add`，没有独立审核流程。规范 bundle 包（`dsh.bundle.patch` + locale 元数据 + icon + README + LICENSE）即可发布并被安装。
+**GitHub Release 预构建包（给不想走 npm 的场景）**
+
+```bash
+cd winkit
+npm pack                       # -> dsh-plugin-winkit-<版本>.tgz
+gh release create v<版本> dsh-plugin-winkit-<版本>.tgz --title "v<版本>" --notes "见 README 的版本记录"
+```
+
+DSH 的插件市场 = Plugin Manager 从 npm（或 npmmirror）按包名 `inspect → pnpm add`，没有独立审核流程。规范 bundle 包（`dsh.bundle.patch` + locale 元数据 + icon + README + LICENSE）即可发布并被安装。本插件已收录进 [awesome-dsh-plugin 社区插件市场](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（分类 `remote`）。
 
 ## License
 

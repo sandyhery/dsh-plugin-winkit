@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-winkit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Winkit — control a Windows host over SSH from DSH: run PowerShell scripts, run scripts in the interactive desktop session, list windows, and deploy a plain .ps1 kit.",
   "type": "module",
   "license": "MIT",
@@ -26,6 +26,8 @@
     "kit/*.ps1",
     "locale/*.json",
     "icon.svg",
+    "assets/*.png",
+    "screenshots.json",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
